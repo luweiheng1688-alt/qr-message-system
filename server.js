@@ -1,5 +1,4 @@
 const express = require('express');
-const Database = require('better-sqlite3');
 const cors = require('cors');
 const { v4: uuidv4 } = require('uuid');
 const QRCode = require('qrcode');
@@ -13,37 +12,10 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static('public'));
 
-// 初始化数据库
-const db = new Database('./messages.db');
-
-// 创建表结构
-db.exec(`CREATE TABLE IF NOT EXISTS users (
-  id TEXT PRIMARY KEY,
-  username TEXT UNIQUE NOT NULL,
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-)`);
-
-db.exec(`CREATE TABLE IF NOT EXISTS pairs (
-  id TEXT PRIMARY KEY,
-  user1_id TEXT NOT NULL,
-  user2_id TEXT NOT NULL,
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (user1_id) REFERENCES users(id),
-  FOREIGN KEY (user2_id) REFERENCES users(id),
-  UNIQUE(user1_id, user2_id)
-)`);
-
-db.exec(`CREATE TABLE IF NOT EXISTS messages (
-  id TEXT PRIMARY KEY,
-  sender_id TEXT NOT NULL,
-  receiver_id TEXT NOT NULL,
-  content TEXT NOT NULL,
-  pair_id TEXT NOT NULL,
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (sender_id) REFERENCES users(id),
-  FOREIGN KEY (receiver_id) REFERENCES users(id),
-  FOREIGN KEY (pair_id) REFERENCES pairs(id)
-)`);
+// 内存数据库存储
+const users = new Map();
+const pairs = new Map();
+const messages = new Map();
 
 // API路由
 
@@ -52,12 +24,21 @@ app.post('/api/users', (req, res) => {
   const { username } = req.body;
   const userId = uuidv4();
   
-  db.run('INSERT INTO users (id, username) VALUES (?, ?)', [userId, username], function(err) {
-    if (err) {
+  // 检查用户名是否已存在
+  for (let user of users.values()) {
+    if (user.username === username) {
       return res.status(400).json({ error: '用户名已存在' });
     }
-    res.json({ userId, username });
+  }
+  
+  // 创建新用户
+  users.set(userId, {
+    id: userId,
+    username: username,
+    created_at: new Date().toISOString()
   });
+  
+  res.json({ userId, username });
 });
 
 // 获取用户二维码
@@ -195,6 +176,8 @@ app.get('/api/users/:userId/pairs', (req, res) => {
   });
 });
 
+// 内存存储初始化 - 无需数据库
+console.log('使用内存数据库，数据将在重启后重置');
 app.listen(PORT, () => {
   console.log(`服务器运行在端口 ${PORT}`);
   console.log(`访问 http://localhost:${PORT} 查看应用`);
