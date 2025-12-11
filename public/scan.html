@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>扫描二维码留言</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            padding: 40px;
+            max-width: 500px;
+            width: 100%;
+            text-align: center;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            font-weight: 300;
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+            text-align: left;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        input, textarea {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #e1e5e9;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border-color 0.3s ease;
+        }
+
+        input:focus, textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+            margin: 10px;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .success-message {
+            background: #d4edda;
+            color: #155724;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+            border: 1px solid #c3e6cb;
+        }
+
+        .error-message {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+            border: 1px solid #f5c6cb;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-left: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .target-user-info {
+            background: #e8f5e8;
+            padding: 20px;
+            border-radius: 15px;
+            margin: 20px 0;
+            border-left: 4px solid #28a745;
+        }
+
+        #messages-container {
+            max-height: 300px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 10px;
+            background: #fafafa;
+        }
+
+        .message-item {
+            margin: 15px 0;
+            padding: 12px 16px;
+            border-radius: 15px;
+            max-width: 75%;
+            word-wrap: break-word;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .my-message {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            margin-left: auto;
+            text-align: right;
+        }
+
+        .their-message {
+            background: white;
+            color: #333;
+            margin-right: auto;
+            text-align: left;
+            border: 1px solid #e1e5e9;
+        }
+
+        .message-header {
+            font-size: 11px;
+            opacity: 0.8;
+            margin-bottom: 5px;
+        }
+
+        .message-content {
+            font-size: 14px;
+            line-height: 1.4;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📱 扫描二维码留言</h1>
+        
+        <!-- 初始界面 -->
+        <div id="initial-section">
+            <div class="form-group">
+                <label for="scanner-username">你的昵称：</label>
+                <input type="text" id="scanner-username" placeholder="例如：小红" maxlength="20">
+            </div>
+            <button onclick="startScanning()">开始留言</button>
+        </div>
+
+        <!-- 目标用户信息 -->
+        <div id="target-user-section" class="hidden">
+            <div class="target-user-info">
+                <h3>💌 给 <span id="target-username"></span> 留言</h3>
+                <p>用户ID：<code id="target-userid"></code></p>
+            </div>
+
+            <!-- 留言对话 -->
+            <div id="messages-section" class="hidden">
+                <div id="messages-container"></div>
+                <div class="form-group">
+                    <textarea id="message-input" placeholder="写下你想说的话..." rows="3"></textarea>
+                </div>
+                <button onclick="sendMessage()">发送留言</button>
+            </div>
+
+            <!-- 创建配对 -->
+            <div id="create-pair-section">
+                <p>这是你们第一次对话，来写第一条留言吧！</p>
+                <div class="form-group">
+                    <textarea id="first-message-input" placeholder="写下你想说的话..." rows="3"></textarea>
+                </div>
+                <button onclick="createPairAndSendFirstMessage()">发送第一条留言</button>
+            </div>
+
+            <button onclick="backToInitial()">返回</button>
+        </div>
+
+        <div id="message"></div>
+    </div>
+
+    <script>
+        let scannerUser = null;
+        let targetUser = null;
+        let currentPair = null;
+
+        // 获取URL中的目标用户ID
+        function getTargetUserId() {
+            const path = window.location.pathname;
+            const match = path.match(/\/scan\/(.+)/);
+            return match ? match[1] : null;
+        }
+
+        // 页面加载
+        window.onload = function() {
+            const targetUserId = getTargetUserId();
+            if (!targetUserId) {
+                showMessage('无效的二维码链接', 'error');
+                setTimeout(() => {
+                    window.location.href = '/';
+                }, 2000);
+                return;
+            }
+
+            // 检查是否已有扫描者用户
+            const savedScanner = localStorage.getItem('scannerUser');
+            if (savedScanner) {
+                scannerUser = JSON.parse(savedScanner);
+                loadTargetUser(targetUserId);
+            }
+        };
+
+        // 开始扫描（创建扫描者用户）
+        async function startScanning() {
+            const username = document.getElementById('scanner-username').value.trim();
+            if (!username) {
+                showMessage('请输入你的昵称', 'error');
+                return;
+            }
+
+            const targetUserId = getTargetUserId();
+            if (!targetUserId) {
+                showMessage('无效的目标用户', 'error');
+                return;
+            }
+
+            try {
+                // 创建扫描者用户（如果不存在）
+                if (!scannerUser) {
+                    const userResponse = await fetch('/api/users', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ username })
+                    });
+
+                    const userData = await userResponse.json();
+                    if (userResponse.ok) {
+                        scannerUser = { id: userData.userId, username: userData.username };
+                        localStorage.setItem('scannerUser', JSON.stringify(scannerUser));
+                    } else {
+                        showMessage(userData.error, 'error');
+                        return;
+                    }
+                }
+
+                loadTargetUser(targetUserId);
+            } catch (error) {
+                showMessage('网络错误，请重试', 'error');
+            }
+        }
+
+        // 加载目标用户信息
+        async function loadTargetUser(targetUserId) {
+            try {
+                const response = await fetch(`/api/users/${targetUserId}`);
+                if (response.ok) {
+                    targetUser = await response.json();
+                    showTargetUserSection();
+                    checkExistingPair();
+                } else {
+                    showMessage('目标用户不存在', 'error');
+                    setTimeout(() => {
+                        window.location.href = '/';
+                    }, 2000);
+                }
+            } catch (error) {
+                showMessage('加载用户信息失败', 'error');
+            }
+        }
+
+        // 检查是否已有配对关系
+        async function checkExistingPair() {
+            try {
+                const response = await fetch('/api/pairs', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        scannerId: scannerUser.id,
+                        targetUserId: targetUser.id,
+                        scannerUsername: scannerUser.username
+                    })
+                });
+
+                const pairData = await response.json();
+                if (response.ok) {
+                    currentPair = pairData.pairId;
+                    // 检查是否有历史留言
+                    const messagesResponse = await fetch(`/api/pairs/${currentPair}/messages`);
+                    const messages = await messagesResponse.json();
+                    
+                    if (messages.length > 0) {
+                        // 显示历史留言
+                        showMessagesSection();
+                        displayMessages(messages);
+                    } else {
+                        // 显示创建第一条留言界面
+                        document.getElementById('create-pair-section').style.display = 'block';
+                    }
+                } else {
+                    showMessage(pairData.error, 'error');
+                }
+            } catch (error) {
+                showMessage('检查配对关系失败', 'error');
+            }
+        }
+
+        // 创建配对并发送第一条留言
+        async function createPairAndSendFirstMessage() {
+            const content = document.getElementById('first-message-input').value.trim();
+            if (!content) {
+                showMessage('请输入留言内容', 'error');
+                return;
+            }
+
+            if (!currentPair) {
+                showMessage('配对关系未建立', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/messages', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        senderId: scannerUser.id,
+                        receiverId: targetUser.id,
+                        content: content,
+                        pairId: currentPair
+                    })
+                });
+
+                if (response.ok) {
+                    document.getElementById('first-message-input').value = '';
+                    document.getElementById('create-pair-section').style.display = 'none';
+                    showMessagesSection();
+                    loadMessages();
+                    showMessage('留言发送成功！', 'success');
+                } else {
+                    const data = await response.json();
+                    showMessage(data.error, 'error');
+                }
+            } catch (error) {
+                showMessage('发送留言失败', 'error');
+            }
+        }
+
+        // 发送留言
+        async function sendMessage() {
+            const content = document.getElementById('message-input').value.trim();
+            if (!content) {
+                showMessage('请输入留言内容', 'error');
+                return;
+            }
+
+            if (!currentPair) {
+                showMessage('配对关系未建立', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/messages', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        senderId: scannerUser.id,
+                        receiverId: targetUser.id,
+                        content: content,
+                        pairId: currentPair
+                    })
+                });
+
+                if (response.ok) {
+                    document.getElementById('message-input').value = '';
+                    loadMessages();
+                } else {
+                    const data = await response.json();
+                    showMessage(data.error, 'error');
+                }
+            } catch (error) {
+                showMessage('发送留言失败', 'error');
+            }
+        }
+
+        // 加载留言
+        async function loadMessages() {
+            if (!currentPair) return;
+
+            try {
+                const response = await fetch(`/api/pairs/${currentPair}/messages`);
+                const messages = await response.json();
+                displayMessages(messages);
+            } catch (error) {
+                showMessage('加载留言失败', 'error');
+            }
+        }
+
+        // 显示留言
+        function displayMessages(messages) {
+            const container = document.getElementById('messages-container');
+            container.innerHTML = '';
+
+            if (messages.length === 0) {
+                container.innerHTML = '<p style="text-align: center; color: #666;">还没有留言</p>';
+                return;
+            }
+
+            messages.forEach(message => {
+                const messageDiv = document.createElement('div');
+                const isMyMessage = message.sender_id === scannerUser.id;
+                messageDiv.className = `message-item ${isMyMessage ? 'my-message' : 'their-message'}`;
+                
+                messageDiv.innerHTML = `
+                    <div class="message-header">
+                        ${isMyMessage ? '我' : message.sender_name} • ${new Date(message.created_at).toLocaleString()}
+                    </div>
+                    <div class="message-content">${message.content}</div>
+                `;
+                container.appendChild(messageDiv);
+            });
+
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // 显示目标用户界面
+        function showTargetUserSection() {
+            document.getElementById('initial-section').classList.add('hidden');
+            document.getElementById('target-user-section').classList.remove('hidden');
+            document.getElementById('target-username').textContent = targetUser.username;
+            document.getElementById('target-userid').textContent = targetUser.id;
+        }
+
+        // 显示留言界面
+        function showMessagesSection() {
+            document.getElementById('create-pair-section').style.display = 'none';
+            document.getElementById('messages-section').classList.remove('hidden');
+            loadMessages();
+        }
+
+        // 返回初始界面
+        function backToInitial() {
+            document.getElementById('target-user-section').classList.add('hidden');
+            document.getElementById('initial-section').classList.remove('hidden');
+            document.getElementById('scanner-username').value = '';
+            document.getElementById('first-message-input').value = '';
+            document.getElementById('message-input').value = '';
+        }
+
+        // 显示消息
+        function showMessage(text, type = 'info') {
+            const messageDiv = document.getElementById('message');
+            messageDiv.className = type === 'success' ? 'success-message' : 'error-message';
+            messageDiv.textContent = text;
+            messageDiv.classList.remove('hidden');
+            
+            setTimeout(() => {
+                messageDiv.classList.add('hidden');
+            }, 3000);
+        }
+
+        // 回车发送留言
+        document.getElementById('message-input').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+
+        // 回车创建用户
+        document.getElementById('scanner-username').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                startScanning();
+            }
+        });
+
+        // 回车发送第一条留言
+        document.getElementById('first-message-input').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                createPairAndSendFirstMessage();
+            }
+        });
+    </script>
+</body>
+</html>

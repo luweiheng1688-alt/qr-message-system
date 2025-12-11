@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>二维码留言系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            padding: 40px;
+            max-width: 500px;
+            width: 100%;
+            text-align: center;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            font-weight: 300;
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+            text-align: left;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        input {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #e1e5e9;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border-color 0.3s ease;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+            margin: 10px;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .qr-container {
+            margin: 30px 0;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 15px;
+        }
+
+        .qr-code {
+            max-width: 200px;
+            margin: 20px auto;
+        }
+
+        .user-info {
+            background: #e8f5e8;
+            padding: 20px;
+            border-radius: 15px;
+            margin: 20px 0;
+            border-left: 4px solid #28a745;
+        }
+
+        .pairs-list {
+            max-height: 300px;
+            overflow-y: auto;
+            margin: 20px 0;
+        }
+
+        .pair-item {
+            background: #f8f9fa;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+
+        .pair-item:hover {
+            background: #e9ecef;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .success-message {
+            background: #d4edda;
+            color: #155724;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+            border: 1px solid #c3e6cb;
+        }
+
+        .error-message {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+            border: 1px solid #f5c6cb;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-left: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>💌 二维码留言系统</h1>
+        
+        <!-- 用户注册界面 -->
+        <div id="register-section">
+            <div class="form-group">
+                <label for="username">输入你的昵称：</label>
+                <input type="text" id="username" placeholder="例如：小明" maxlength="20">
+            </div>
+            <button onclick="registerUser()">创建我的二维码</button>
+        </div>
+
+        <!-- 用户信息界面 -->
+        <div id="user-section" class="hidden">
+            <div class="user-info">
+                <h3>欢迎，<span id="current-username"></span>！</h3>
+                <p>你的用户ID：<code id="current-userid"></code></p>
+            </div>
+
+            <div class="qr-container">
+                <h3>📱 这是我的二维码</h3>
+                <p>让朋友扫描二维码给你留言：</p>
+                <div id="qr-code" class="qr-code"></div>
+                <button onclick="downloadQR()">下载二维码</button>
+            </div>
+
+            <button onclick="showScanSection()">📷 我要扫描二维码</button>
+            <button onclick="showPairsSection()">💬 查看我的留言</button>
+            <button onclick="logout()">退出登录</button>
+        </div>
+
+        <!-- 扫描界面 -->
+        <div id="scan-section" class="hidden">
+            <h3>扫描二维码</h3>
+            <p>请扫描朋友的二维码开始留言：</p>
+            <input type="text" id="scan-userid" placeholder="或手动输入用户ID">
+            <button onclick="manualScan()">开始留言</button>
+            <br><br>
+            <button onclick="showUserSection()">返回</button>
+        </div>
+
+        <!-- 留言界面 -->
+        <div id="chat-section" class="hidden">
+            <h3>与 <span id="chat-partner"></span> 的留言</h3>
+            <div id="messages-container" style="max-height: 300px; overflow-y: auto; border: 1px solid #ddd; padding: 10px; margin: 20px 0; border-radius: 10px;"></div>
+            <div class="form-group">
+                <textarea id="message-input" placeholder="输入你的留言..." style="width: 100%; padding: 10px; border-radius: 10px; border: 2px solid #e1e5e9; resize: vertical; min-height: 80px;"></textarea>
+            </div>
+            <button onclick="sendMessage()">发送留言</button>
+            <button onclick="showUserSection()">返回</button>
+        </div>
+
+        <!-- 配对列表界面 -->
+        <div id="pairs-section" class="hidden">
+            <h3>我的留言对话</h3>
+            <div id="pairs-list" class="pairs-list"></div>
+            <button onclick="showUserSection()">返回</button>
+        </div>
+
+        <div id="message"></div>
+    </div>
+
+    <script>
+        let currentUser = null;
+        let currentPair = null;
+        let currentPartner = null;
+
+        // 页面加载时检查本地存储
+        window.onload = function() {
+            const savedUser = localStorage.getItem('currentUser');
+            if (savedUser) {
+                currentUser = JSON.parse(savedUser);
+                showUserSection();
+            }
+        };
+
+        // 注册用户
+        async function registerUser() {
+            const username = document.getElementById('username').value.trim();
+            if (!username) {
+                showMessage('请输入昵称', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/users', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username })
+                });
+
+                const data = await response.json();
+                if (response.ok) {
+                    currentUser = { id: data.userId, username: data.username };
+                    localStorage.setItem('currentUser', JSON.stringify(currentUser));
+                    showUserSection();
+                    generateQRCode();
+                    showMessage('用户创建成功！', 'success');
+                } else {
+                    showMessage(data.error, 'error');
+                }
+            } catch (error) {
+                showMessage('网络错误，请重试', 'error');
+            }
+        }
+
+        // 生成二维码
+        async function generateQRCode() {
+            if (!currentUser) return;
+
+            try {
+                const response = await fetch(`/api/users/${currentUser.id}/qr`);
+                const data = await response.json();
+                
+                document.getElementById('qr-code').innerHTML = `<img src="${data.qrCode}" alt="二维码">`;
+            } catch (error) {
+                showMessage('生成二维码失败', 'error');
+            }
+        }
+
+        // 下载二维码
+        function downloadQR() {
+            const qrImg = document.querySelector('#qr-code img');
+            if (qrImg) {
+                const link = document.createElement('a');
+                link.download = `我的二维码_${currentUser.username}.png`;
+                link.href = qrImg.src;
+                link.click();
+            }
+        }
+
+        // 手动扫描（输入用户ID）
+        async function manualScan() {
+            const targetUserId = document.getElementById('scan-userid').value.trim();
+            if (!targetUserId) {
+                showMessage('请输入用户ID', 'error');
+                return;
+            }
+
+            if (targetUserId === currentUser.id) {
+                showMessage('不能给自己留言', 'error');
+                return;
+            }
+
+            try {
+                // 获取目标用户信息
+                const userResponse = await fetch(`/api/users/${targetUserId}`);
+                if (!userResponse.ok) {
+                    showMessage('用户不存在', 'error');
+                    return;
+                }
+                const targetUser = await userResponse.json();
+
+                // 创建配对
+                const pairResponse = await fetch('/api/pairs', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        scannerId: currentUser.id,
+                        targetUserId: targetUser.id,
+                        scannerUsername: currentUser.username
+                    })
+                });
+
+                const pairData = await pairResponse.json();
+                if (pairResponse.ok) {
+                    currentPair = pairData.pairId;
+                    currentPartner = targetUser;
+                    showChatSection();
+                    loadMessages();
+                } else {
+                    showMessage(pairData.error, 'error');
+                }
+            } catch (error) {
+                showMessage('网络错误，请重试', 'error');
+            }
+        }
+
+        // 加载留言
+        async function loadMessages() {
+            if (!currentPair) return;
+
+            try {
+                const response = await fetch(`/api/pairs/${currentPair}/messages`);
+                const messages = await response.json();
+                
+                const container = document.getElementById('messages-container');
+                container.innerHTML = '';
+
+                if (messages.length === 0) {
+                    container.innerHTML = '<p style="text-align: center; color: #666;">还没有留言，开始对话吧！</p>';
+                    return;
+                }
+
+                messages.forEach(message => {
+                    const messageDiv = document.createElement('div');
+                    const isMyMessage = message.sender_id === currentUser.id;
+                    messageDiv.style.cssText = `
+                        margin: 10px 0;
+                        padding: 10px 15px;
+                        border-radius: 15px;
+                        max-width: 70%;
+                        word-wrap: break-word;
+                        ${isMyMessage ? 
+                            'background: #667eea; color: white; margin-left: auto; text-align: right;' : 
+                            'background: #f1f3f4; color: #333; margin-right: auto; text-align: left;'
+                        }
+                    `;
+                    messageDiv.innerHTML = `
+                        <div style="font-size: 12px; opacity: 0.8; margin-bottom: 5px;">
+                            ${message.sender_name} • ${new Date(message.created_at).toLocaleString()}
+                        </div>
+                        <div>${message.content}</div>
+                    `;
+                    container.appendChild(messageDiv);
+                });
+
+                container.scrollTop = container.scrollHeight;
+            } catch (error) {
+                showMessage('加载留言失败', 'error');
+            }
+        }
+
+        // 发送留言
+        async function sendMessage() {
+            const content = document.getElementById('message-input').value.trim();
+            if (!content) {
+                showMessage('请输入留言内容', 'error');
+                return;
+            }
+
+            if (!currentPair || !currentPartner) {
+                showMessage('请先选择聊天对象', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/messages', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        senderId: currentUser.id,
+                        receiverId: currentPartner.id,
+                        content: content,
+                        pairId: currentPair
+                    })
+                });
+
+                if (response.ok) {
+                    document.getElementById('message-input').value = '';
+                    loadMessages();
+                } else {
+                    const data = await response.json();
+                    showMessage(data.error, 'error');
+                }
+            } catch (error) {
+                showMessage('发送留言失败', 'error');
+            }
+        }
+
+        // 加载配对列表
+        async function loadPairs() {
+            if (!currentUser) return;
+
+            try {
+                const response = await fetch(`/api/users/${currentUser.id}/pairs`);
+                const pairs = await response.json();
+                
+                const container = document.getElementById('pairs-list');
+                container.innerHTML = '';
+
+                if (pairs.length === 0) {
+                    container.innerHTML = '<p style="text-align: center; color: #666;">还没有留言对话</p>';
+                    return;
+                }
+
+                pairs.forEach(pair => {
+                    const pairDiv = document.createElement('div');
+                    pairDiv.className = 'pair-item';
+                    pairDiv.innerHTML = `
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <div>
+                                <strong>${pair.partner_name}</strong>
+                                <div style="font-size: 12px; color: #666;">
+                                    配对时间: ${new Date(pair.created_at).toLocaleString()}
+                                </div>
+                            </div>
+                            <button onclick="openChat('${pair.id}', '${pair.partner_id}', '${pair.partner_name}')" 
+                                    style="background: #28a745; padding: 8px 15px; font-size: 14px;">
+                                查看留言
+                            </button>
+                        </div>
+                    `;
+                    container.appendChild(pairDiv);
+                });
+            } catch (error) {
+                showMessage('加载对话列表失败', 'error');
+            }
+        }
+
+        // 打开聊天
+        function openChat(pairId, partnerId, partnerName) {
+            currentPair = pairId;
+            currentPartner = { id: partnerId, username: partnerName };
+            showChatSection();
+            loadMessages();
+        }
+
+        // 界面切换函数
+        function showRegisterSection() {
+            hideAllSections();
+            document.getElementById('register-section').classList.remove('hidden');
+        }
+
+        function showUserSection() {
+            hideAllSections();
+            document.getElementById('user-section').classList.remove('hidden');
+            document.getElementById('current-username').textContent = currentUser.username;
+            document.getElementById('current-userid').textContent = currentUser.id;
+            if (!document.getElementById('qr-code').innerHTML) {
+                generateQRCode();
+            }
+        }
+
+        function showScanSection() {
+            hideAllSections();
+            document.getElementById('scan-section').classList.remove('hidden');
+        }
+
+        function showChatSection() {
+            hideAllSections();
+            document.getElementById('chat-section').classList.remove('hidden');
+            document.getElementById('chat-partner').textContent = currentPartner.username;
+        }
+
+        function showPairsSection() {
+            hideAllSections();
+            document.getElementById('pairs-section').classList.remove('hidden');
+            loadPairs();
+        }
+
+        function hideAllSections() {
+            document.getElementById('register-section').classList.add('hidden');
+            document.getElementById('user-section').classList.add('hidden');
+            document.getElementById('scan-section').classList.add('hidden');
+            document.getElementById('chat-section').classList.add('hidden');
+            document.getElementById('pairs-section').classList.add('hidden');
+        }
+
+        // 退出登录
+        function logout() {
+            currentUser = null;
+            currentPair = null;
+            currentPartner = null;
+            localStorage.removeItem('currentUser');
+            document.getElementById('username').value = '';
+            document.getElementById('qr-code').innerHTML = '';
+            showRegisterSection();
+        }
+
+        // 显示消息
+        function showMessage(text, type = 'info') {
+            const messageDiv = document.getElementById('message');
+            messageDiv.className = type === 'success' ? 'success-message' : 'error-message';
+            messageDiv.textContent = text;
+            messageDiv.classList.remove('hidden');
+            
+            setTimeout(() => {
+                messageDiv.classList.add('hidden');
+            }, 3000);
+        }
+
+        // 回车发送留言
+        document.getElementById('message-input').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+
+        // 回车注册
+        document.getElementById('username').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                registerUser();
+            }
+        });
+    </script>
+</body>
+</html>
